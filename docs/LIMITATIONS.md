@@ -82,9 +82,9 @@ How to use this file:
   `backend/src/core/deck-assembler.ts` joins separately built slide PDFs. Its
   `slides` result already holds each slide's first page, which an outline needs.
 - **Some characters become `?` on placeholder pages.** Titles and captions of
-  video and interactive slides use a standard PDF font without, for example,
-  Greek or Devanagari. See `fitText` in the same file. Next step: embed a
-  Unicode font.
+  video and interactive slides support Latin, Greek, Cyrillic and Devanagari.
+  Other scripts, emoji and many math symbols (for example ∇ and →) are not in the
+  bundled font. Copied Devanagari text comes out in drawing order.
 - **Videos and interactive slides are static in PDF.** They export as a poster or
   fallback image.
 - **Click-to-source is Beamer-only and approximate.** Typst 0.15.1 exposes no
@@ -102,16 +102,19 @@ How to use this file:
   or interactive slides.
 - OpenAI is the only provider, and no live request has been tested. Automated
   tests use the fake provider in `backend/src/ai/fake.ts`.
-- **Undo AI edit** is lost when the backend restarts, because the record is held
-  in memory in `backend/src/ai/routes.ts`.
+- The **Undo AI edit** button disappears when the page is reloaded or the project
+  is reopened, because its state is in `frontend/src/features/ai/store.ts`. For an
+  open `.pos` file, undo is also lost when the backend stops, because its
+  temporary workspace is deleted.
 
 ## 5. Smaller gaps
 
 - Slide, editor and preview pane widths reset on reload. `SplitPane` in
   `frontend/src/ui/index.tsx` does not save its layout; the console pane in
   `Workspace.tsx` does and shows the pattern to copy.
-- Build log lines have no timestamps (`backend/src/core/job-queue.ts`).
-- If the backend is force-killed, a running build process can survive it.
+- If the backend is force-killed on Windows, a running build process can survive
+  it. On Linux and macOS it is stopped, unless a tool moved itself to another
+  process group. The temporary build folder is left behind on every platform.
 - There is no large-deck performance benchmark.
 - The optional MCP terminal is not sandboxed. It is off unless
   `SLIDEFORGE_ENABLE_TERMINAL=1`.

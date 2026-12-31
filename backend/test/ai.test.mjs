@@ -1,16 +1,19 @@
 /* global AbortController, fetch, Response */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { createServer } from '../.build/server/app.js';
+import { CheckpointService } from '../.build/core/checkpoints.js';
+import { NodeProjectStore } from '../.build/core/node-project-store.mjs';
 import { aiProviderFromEnv } from '../.build/ai/index.js';
 import { FakeAiProvider } from '../.build/ai/fake.js';
 import { OpenAiProvider } from '../.build/ai/openai.js';
+import { openPos, savePos } from '../.build/documents/pos.js';
 
 const KEY = 'sk-test-SECRET-1234567890';
 
@@ -104,6 +107,70 @@ for (const engine of ['beamer', 'typst']) {
     assert.equal(await readFile(file, 'utf8'), `${applied.proposed}later\n`);
   });
 }
+
+test('undo survives a backend restart, runs once, and still refuses a changed source', async (t) => {
+  const { app, request, directory, file, propose } = await setup(t);
+  const original = await readFile(file, 'utf8');
+  const accept = async (prompt) => {
+    const { proposal } = await propose(prompt);
+    const { checkpointId } = (await request('POST', `/api/ai/proposals/${proposal.proposalId}/accept`)).json();
+    return { proposed: proposal.proposed, url: `/api/ai/checkpoints/${checkpointId}/restore` };
+  };
+  const first = await accept('one');
+  const second = await accept('two');
+  await app.close();
+
+  const restarted = await createServer({ projectPath: directory, logger: false, builderMode: 'mock', detectTools });
+  t.after(() => restarted.close());
+  const undo = (url) => restarted.inject({ method: 'POST', url });
+
+  await writeFile(file, `${second.proposed}later\n`);
+  assert.equal((await undo(second.url)).json().error.code, 'CONFLICT');
+  assert.equal(await readFile(file, 'utf8'), `${second.proposed}later\n`);
+
+  await writeFile(file, second.proposed);
+  assert.equal((await undo(second.url)).statusCode, 200);
+  assert.equal(await readFile(file, 'utf8'), first.proposed);
+  assert.equal((await undo(second.url)).statusCode, 404);
+  assert.equal((await undo(first.url)).statusCode, 200);
+  assert.equal(await readFile(file, 'utf8'), original);
+});
+
+test('undo ignores checkpoints that are not AI edits', async (t) => {
+  const { request, directory, slideId, file } = await setup(t);
+  const before = await readFile(file, 'utf8');
+  const checkpoints = new CheckpointService(await NodeProjectStore.open(directory));
+  const { id } = await checkpoints.create('write_file', [`slides/${slideId}/${path.basename(file)}`]);
+  assert.equal((await request('POST', `/api/ai/checkpoints/${id}/restore`)).statusCode, 404);
+  assert.equal((await request('POST', '/api/ai/checkpoints/..%2F..%2Fslideforge/restore')).statusCode, 404);
+  assert.equal(await readFile(file, 'utf8'), before);
+});
+
+test('the undo record holds no prompt or API key and stays out of .pos packages', async (t) => {
+  const aiProvider = new OpenAiProvider({
+    apiKey: KEY,
+    model: 'test-model',
+    fetch: async () => sse(delta('<slideforge-file>\n\\begin{frame}{New}\n\\end{frame}\n</slideforge-file>', 'stop'), '[DONE]'),
+  });
+  const { request, directory, propose } = await setup(t, { aiProvider });
+  const { proposal } = await propose('PRIVATE-PROMPT');
+  const { checkpointId } = (await request('POST', `/api/ai/proposals/${proposal.proposalId}/accept`)).json();
+
+  const names = await readdir(directory, { recursive: true, withFileTypes: true });
+  const contents = await Promise.all(names.filter((entry) => entry.isFile())
+    .map((entry) => readFile(path.join(entry.parentPath, entry.name), 'latin1')));
+  assert.ok(contents.some((content) => content.includes('"appliedHash"')));
+  for (const content of contents) assert.ok(!content.includes('PRIVATE-PROMPT') && !content.includes(KEY));
+
+  const archive = path.join(directory, '..', 'deck.pos');
+  const unpacked = path.join(directory, '..', 'unpacked');
+  await savePos(directory, archive);
+  await mkdir(unpacked);
+  await openPos(archive, unpacked);
+  const packaged = await readdir(unpacked, { recursive: true });
+  assert.ok(packaged.includes('slideforge.json'));
+  assert.ok(!packaged.some((name) => name.includes('.slideforge') || name.includes(checkpointId)));
+});
 
 test('consent, matching context and a configured provider are required', async (t) => {
   const { request, context, propose } = await setup(t, { aiProvider: aiProviderFromEnv({}) });

@@ -431,6 +431,7 @@ function runJob(
         jobId: job.id,
         stream: 'stdout',
         line: '[mock] simulated build, no real render',
+        timestamp: new Date().toISOString(),
       },
     })
   }, stepMs)

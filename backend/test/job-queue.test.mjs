@@ -202,3 +202,29 @@ test('slide deletion cancels scoped build-all work without cancelling another pr
   await queue.cancelSlideJobs('002-flux', '/project-a');
   assert.equal(queue.get(exportJob.id).status, 'cancelled');
 });
+
+test('log lines carry a timestamp without changing their text', async (t) => {
+  const events = [];
+  const queue = new JobQueue((name, data) => { if (name === 'job.log') events.push(data); });
+  t.after(() => queue.close());
+  const job = queue.enqueue({
+    kind: 'build-slide', slideId: '001-title', quality: null, lane: 'latex',
+    run: async ({ log }) => {
+      log('stdout', '! Undefined control sequence.');
+      throw new Error('LaTeX failed');
+    },
+  });
+  await waitFor(() => queue.get(job.id).status === 'failed', 'job did not fail');
+
+  const logs = queue.logsFor(job.id);
+  assert.deepEqual(logs.map(({ stream, line }) => [stream, line]), [
+    ['stdout', '! Undefined control sequence.'],
+    ['stderr', 'LaTeX failed'],
+  ]);
+  const { startedAt, finishedAt } = queue.get(job.id);
+  for (const { timestamp } of logs) {
+    assert.equal(new Date(timestamp).toISOString(), timestamp);
+    assert.ok(startedAt <= timestamp && timestamp <= finishedAt);
+  }
+  assert.deepEqual(events, logs.map((entry) => ({ jobId: job.id, ...entry })));
+});

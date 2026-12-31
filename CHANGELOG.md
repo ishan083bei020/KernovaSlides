@@ -6,6 +6,12 @@
   Three.js scene is not drawn, and add a CI step that runs the packaged Linux
   app with the same test and Chromium's sandbox enabled.
 - Set `desktopName` so Linux desktops can match the window to its launcher.
+- Stop a running real build when the backend is force-killed (Linux and macOS).
+- Show the time of each line in the build log, and return it from MCP `get_job`.
+- Keep **Undo AI edit** working after the backend restarts. The record is stored
+  with the project's checkpoint and is not included in `.pos` packages.
+- Show Greek, Cyrillic and Devanagari titles and captions on the video and
+  interactive placeholder pages of exported PDFs, using a bundled Noto Sans font.
 - Fix slides that kept showing "Building" after a running build was cancelled.
 - Add `docs/LIMITATIONS.md` as the single list of known limitations, and an
   `AGENTS.md` guide for coding agents.

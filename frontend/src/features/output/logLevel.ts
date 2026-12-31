@@ -4,6 +4,8 @@ export interface ConsoleLogLine {
   jobId?: string
   stream?: 'stdout' | 'stderr'
   line: string
+  /** ISO time; absent from older backends. */
+  timestamp?: string
   /** Explicit level; otherwise inferred from the text and stream. */
   level?: LogLevel
 }

@@ -39,12 +39,6 @@ interface Proposal {
   proposed: string;
 }
 
-interface Applied {
-  owner: AiProjectContext;
-  path: string;
-  appliedHash: string;
-}
-
 function remember<V>(map: Map<string, V>, key: string, value: V): void {
   map.set(key, value);
   if (map.size > MAX_REMEMBERED) map.delete(map.keys().next().value as string);
@@ -53,7 +47,6 @@ function remember<V>(map: Map<string, V>, key: string, value: V): void {
 export function registerAiRoutes<T extends AiProjectContext>(app: FastifyInstance, options: AiRouteOptions<T>): void {
   const { provider } = options;
   const proposals = new Map<string, Proposal>();
-  const applied = new Map<string, Applied>();
 
   async function loadContext(opened: T, slideId: string) {
     const slide = await opened.project.readSlide(validateSlideId(slideId));
@@ -188,21 +181,24 @@ export function registerAiRoutes<T extends AiProjectContext>(app: FastifyInstanc
     const opened = options.requireProject();
     const proposal = takeProposal(request.params.id, opened);
     if ((await currentHash(opened, proposal.path)) !== proposal.sourceHash) throw conflict(proposal.path);
-    const checkpoint = await new CheckpointService(opened.store).create(`ai_edit:${proposal.slideId}`, [proposal.path]);
+    // Stored with the checkpoint, so undo survives a restart. Never add the prompt here.
+    const checkpoint = await new CheckpointService(opened.store).create(
+      `ai_edit:${proposal.slideId}`, [proposal.path], [], sha256(proposal.proposed),
+    );
     const { expectedHash } = await options.writeFile(opened, proposal.path, proposal.proposed, proposal.sourceHash);
-    remember(applied, checkpoint.id, { owner: opened, path: proposal.path, appliedHash: expectedHash });
     return { path: proposal.path, expectedHash, checkpointId: checkpoint.id };
   });
 
   app.post<{ Params: { id: string } }>('/api/ai/checkpoints/:id/restore', async (request) => {
     const opened = options.requireProject();
-    const change = applied.get(request.params.id);
-    if (!change || change.owner !== opened) {
+    const checkpoints = new CheckpointService(opened.store);
+    const change = await checkpoints.undoableEdit(request.params.id);
+    if (!change) {
       throw new ProjectError('CHECKPOINT_NOT_FOUND', 'This AI edit can no longer be undone here.');
     }
     if ((await currentHash(opened, change.path)) !== change.appliedHash) throw conflict(change.path);
-    const result = await new CheckpointService(opened.store).restore(request.params.id);
-    applied.delete(request.params.id);
+    const result = await checkpoints.restore(request.params.id);
+    await checkpoints.markUndone(request.params.id);
     await options.fileChanged(opened, change.path);
     return {
       path: change.path,

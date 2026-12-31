@@ -659,8 +659,9 @@ export interface paths {
         put?: never;
         /**
          * Undo an accepted AI edit by restoring its checkpoint
-         * @description Only checkpoints created by accept in this backend session and open
-         *     project. `409 CONFLICT` if the source changed after the edit.
+         * @description Only checkpoints created by accept in the open project, each once. This
+         *     still works after the backend restarts, while the checkpoint is kept.
+         *     `409 CONFLICT` if the source changed after the edit.
          */
         post: operations["undoAiEdit"];
         delete?: never;
@@ -963,6 +964,11 @@ export interface components {
             /** @enum {string} */
             stream: "stdout" | "stderr";
             line: string;
+            /**
+             * Format: date-time
+             * @description When the backend received the line. `line` never includes it.
+             */
+            timestamp?: string;
         };
         SlideStatusEventData: {
             slideId: components["schemas"]["SlideId"];
