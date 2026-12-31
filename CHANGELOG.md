@@ -12,6 +12,12 @@
   with the project's checkpoint and is not included in `.pos` packages.
 - Show Greek, Cyrillic and Devanagari titles and captions on the video and
   interactive placeholder pages of exported PDFs, using a bundled Noto Sans font.
+- Reworked the workspace around a labelled ribbon with Slides, Insert, Build,
+  View, Panels and Present groups. Duplicate and Delete slide moved there from
+  the slide rail.
+- Refreshed the light and dark themes, slide rail, output stage, console,
+  dialogs and Welcome screen.
+- Remember slide, editor and preview pane widths across reloads.
 - Fix slides that kept showing "Building" after a running build was cancelled.
 - Add `docs/LIMITATIONS.md` as the single list of known limitations, and an
   `AGENTS.md` guide for coding agents.

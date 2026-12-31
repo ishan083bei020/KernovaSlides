@@ -109,9 +109,6 @@ How to use this file:
 
 ## 5. Smaller gaps
 
-- Slide, editor and preview pane widths reset on reload. `SplitPane` in
-  `frontend/src/ui/index.tsx` does not save its layout; the console pane in
-  `Workspace.tsx` does and shows the pattern to copy.
 - If the backend is force-killed on Windows, a running build process can survive
   it. On Linux and macOS it is stopped, unless a tool moved itself to another
   process group. The temporary build folder is left behind on every platform.
