@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const smokeTest = process.argv.includes("--smoke-test");
+// Lets the smoke test render WebGL on machines without a GPU. Normal runs keep
+// Chromium's own policy, so this must stay behind the smoke-test flag.
+if (smokeTest) app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 const backendPort = 4318;
 const frontendPort = 5174;
 const frontendUrl = `http://127.0.0.1:${frontendPort}`;
@@ -151,6 +154,57 @@ function setApplicationMenu() {
       { role: "editMenu" },
     ]),
   );
+}
+
+const smokeIsolationProbe = `if ('window' in self || 'document' in self || 'parent' in self || 'top' in self) {
+  throw new Error('Main application access is available');
+}`;
+
+// The box turns green only after the network probe has been refused, so the
+// expected pixels prove both WebGL rendering and network isolation.
+const smokeWebglSource = `${smokeIsolationProbe}
+const renderer = new THREE.WebGLRenderer({ canvas });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0000ff');
+const camera = new THREE.PerspectiveCamera(50, canvas.width / canvas.height, 0.1, 10);
+camera.position.z = 2;
+const geometry = new THREE.BoxGeometry(1, 1, 1);
+const material = new THREE.MeshBasicMaterial({ color: '#ff0000' });
+scene.add(new THREE.Mesh(geometry, material));
+const render = () => renderer.render(scene, camera);
+self.onResize = ({ width, height }) => {
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  render();
+};
+self.onDispose = () => {
+  geometry.dispose();
+  material.dispose();
+  renderer.dispose();
+};
+fetch('https://interactive.example.test/webgl-probe').then(() => {
+  throw new Error('NETWORK_ALLOWED');
+}).catch((error) => {
+  if (error.message === 'NETWORK_ALLOWED') throw error;
+  material.color.set('#00ff00');
+  render();
+});`;
+
+function showsSmokeWebglScene(image) {
+  const { width, height } = image.getSize();
+  const pixels = image.toBitmap();
+  let box = 0;
+  let background = 0;
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    const blue = pixels[offset];
+    const green = pixels[offset + 1];
+    const red = pixels[offset + 2];
+    if (green > 200 && red < 60 && blue < 60) box += 1;
+    else if (blue > 200 && red < 60 && green < 60) background += 1;
+  }
+  const total = width * height;
+  return total > 0 && box / total > 0.1 && background / total > 0.3;
 }
 
 const mimeTypes = {
@@ -354,6 +408,8 @@ function createWindow(configuredUrl = frontendUrl) {
   if (smokeTest) {
     window.webContents.once("did-finish-load", async () => {
       try {
+        if (app.commandLine.hasSwitch("no-sandbox"))
+          throw new Error("The smoke test must run with the Chromium sandbox on.");
         const rendererReady = await window.webContents.executeJavaScript(
           `document.querySelector('#root')?.childElementCount > 0
             && typeof window.require === 'undefined'
@@ -381,7 +437,7 @@ function createWindow(configuredUrl = frontendUrl) {
           })`,
         );
         if (!demoOpened) throw new Error("The demo project did not open.");
-        let interactiveId;
+        const smokeSlideIds = [];
         const networkRequests = [];
         const networkFilter = {
           urls: ["https://interactive.example.test/*"],
@@ -446,11 +502,50 @@ function createWindow(configuredUrl = frontendUrl) {
           if (!clicked)
             throw new Error(`The desktop renderer did not show "${label}".`);
         };
-        const startPresentation = async () => {
+        const createInteractiveSlide = async (title) => {
+          const { id } = await backendRequest("/api/slides", "POST", {
+            type: "interactive",
+            title,
+          });
+          smokeSlideIds.push(id);
+          return id;
+        };
+        const updateFile = async (filePath, update) => {
+          const current = await backendRequest(
+            `/api/files?path=${encodeURIComponent(filePath)}`,
+          );
+          await backendRequest("/api/files", "PUT", {
+            path: filePath,
+            content: update(current.content),
+            expectedHash: current.expectedHash,
+          });
+        };
+        const frameExpression = (title) => `(() => {
+          const frame = document.querySelector(
+            'iframe[title="${title} interactive canvas"]'
+          );
+          if (!frame) return null;
+          const { x, y, width, height } = frame.getBoundingClientRect();
+          return {
+            sandbox: frame.getAttribute('sandbox'),
+            opaque: frame.contentDocument === null,
+            ready: frame.getAttribute('data-ready') === 'true',
+            bounds: { x, y, width, height }
+          };
+        })()`;
+        const exitPresentation = async (message) => {
+          await window.webContents.executeJavaScript(
+            `window.dispatchEvent(new KeyboardEvent('keydown', {
+              key: 'Escape', bubbles: true
+            }))`,
+          );
+          await waitForRenderer(`location.pathname === '/workspace'`, message);
+        };
+        const startPresentation = async (title) => {
           await waitForRenderer(
             `location.pathname === '/workspace'
               && [...document.querySelectorAll('button')]
-                .some((item) => item.textContent?.includes('Electron isolation smoke'))`,
+                .some((item) => item.textContent?.includes('${title}'))`,
             "The workspace was not ready for interactive smoke testing.",
           );
           await clickRendererButton("Present");
@@ -484,25 +579,12 @@ function createWindow(configuredUrl = frontendUrl) {
             networkFilter,
             networkListener,
           );
-          const created = await backendRequest("/api/slides", "POST", {
-            type: "interactive",
-            title: "Electron isolation smoke",
-          });
-          interactiveId = created.id;
+          const isolationTitle = "Electron isolation smoke";
+          const interactiveId = await createInteractiveSlide(isolationTitle);
           const sourcePath = `slides/${interactiveId}/slide.js`;
-          const currentSource = await backendRequest(
-            `/api/files?path=${encodeURIComponent(sourcePath)}`,
-          );
-          const replaceSource = async (content) =>
-            backendRequest("/api/files", "PUT", {
-              path: sourcePath,
-              content,
-              expectedHash: currentSource.expectedHash,
-            });
-          await replaceSource(
-            `if ('window' in self || 'document' in self || 'parent' in self || 'top' in self) {
-  throw new Error('Main application access is available');
-}
+          await updateFile(
+            sourcePath,
+            () => `${smokeIsolationProbe}
 ctx.fillRect(0, 0, canvas.width, canvas.height);
 fetch('https://interactive.example.test/probe').then(() => {
   throw new Error('NETWORK_ALLOWED');
@@ -510,20 +592,9 @@ fetch('https://interactive.example.test/probe').then(() => {
   if (error.message === 'NETWORK_ALLOWED') throw error;
 });`,
           );
-          await startPresentation();
-          const frameExpression = `(() => {
-            const frame = document.querySelector(
-              'iframe[title="Electron isolation smoke interactive canvas"]'
-            );
-            if (!frame) return null;
-            return {
-              sandbox: frame.getAttribute('sandbox'),
-              opaque: frame.contentDocument === null,
-              ready: frame.getAttribute('data-ready') === 'true'
-            };
-          })()`;
+          await startPresentation(isolationTitle);
           const frame = await waitForRenderer(
-            `(${frameExpression})?.ready ? ${frameExpression} : null`,
+            `[${frameExpression(isolationTitle)}].find((frame) => frame?.ready)`,
             "The isolated Electron canvas did not initialize.",
           );
           if (frame.sandbox !== "allow-scripts" || !frame.opaque) {
@@ -535,24 +606,9 @@ fetch('https://interactive.example.test/probe').then(() => {
               "Interactive content made a network request in Electron.",
             );
 
-          await window.webContents.executeJavaScript(
-            `window.dispatchEvent(new KeyboardEvent('keydown', {
-              key: 'Escape', bubbles: true
-            }))`,
-          );
-          await waitForRenderer(
-            `location.pathname === '/workspace'`,
-            "The Electron presentation did not exit.",
-          );
-          const updatedSource = await backendRequest(
-            `/api/files?path=${encodeURIComponent(sourcePath)}`,
-          );
-          await backendRequest("/api/files", "PUT", {
-            path: sourcePath,
-            content: "while (true) {}",
-            expectedHash: updatedSource.expectedHash,
-          });
-          await startPresentation();
+          await exitPresentation("The Electron presentation did not exit.");
+          await updateFile(sourcePath, () => "while (true) {}");
+          await startPresentation(isolationTitle);
           await waitForRenderer(
             `Boolean(document.querySelector(
               'iframe[title="Electron isolation smoke interactive canvas"]'
@@ -574,29 +630,77 @@ fetch('https://interactive.example.test/probe').then(() => {
             7000,
           );
           await clickRendererButton("Reset interactive slide");
-          await window.webContents.executeJavaScript(
-            `window.dispatchEvent(new KeyboardEvent('keydown', {
-              key: 'Escape', bubbles: true
-            }))`,
-          );
-          await waitForRenderer(
-            `location.pathname === '/workspace'`,
+          await exitPresentation(
             "The Electron renderer did not recover from the frozen slide.",
           );
+
+          const webglTitle = "Electron WebGL smoke";
+          const webglId = await createInteractiveSlide(webglTitle);
+          await updateFile(`slides/${webglId}/slide.json`, (content) =>
+            JSON.stringify({ ...JSON.parse(content), renderer: "webgl" }),
+          );
+          await updateFile(`slides/${webglId}/slide.js`, () => smokeWebglSource);
+          await startPresentation(webglTitle);
+          const webglState = `(() => {
+            const error = document.querySelector(
+              '.presenter-interactive-error span'
+            )?.textContent;
+            const frame = ${frameExpression(webglTitle)};
+            return error ? { error } : frame?.ready ? { frame } : null;
+          })()`;
+          // Longer than the 20 seconds the runtime allows WebGL to initialize.
+          const assertWebglRunning = async () => {
+            const state = await waitForRenderer(
+              webglState,
+              "The Electron WebGL slide did not initialize.",
+              25000,
+            );
+            if (state.error) {
+              throw new Error(
+                /creating WebGL context/i.test(state.error)
+                  ? `WebGL is unavailable on this machine, so WebGL slides could not be verified (webgl: ${app.getGPUFeatureStatus().webgl}): ${state.error}`
+                  : `The Electron WebGL slide failed: ${state.error}`,
+              );
+            }
+            return state.frame;
+          };
+          const webglFrame = await assertWebglRunning();
+          if (webglFrame.sandbox !== "allow-scripts" || !webglFrame.opaque)
+            throw new Error("The Electron WebGL frame was not isolated.");
+          const bounds = Object.fromEntries(
+            Object.entries(webglFrame.bounds).map(([key, value]) => [
+              key,
+              Math.round(value),
+            ]),
+          );
+          const renderDeadline = Date.now() + 10000;
+          while (
+            !showsSmokeWebglScene(await window.webContents.capturePage(bounds))
+          ) {
+            await assertWebglRunning();
+            if (Date.now() >= renderDeadline)
+              throw new Error(
+                "The Electron WebGL slide started but its Three.js scene was not drawn.",
+              );
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          if (networkRequests.length)
+            throw new Error("The WebGL slide made a network request in Electron.");
+          await exitPresentation("The Electron WebGL presentation did not exit.");
         } finally {
           window.webContents.session.webRequest.onBeforeRequest(
             networkFilter,
             null,
           );
-          if (interactiveId) {
+          for (const id of smokeSlideIds) {
             await backendRequest(
-              `/api/slides/${encodeURIComponent(interactiveId)}`,
+              `/api/slides/${encodeURIComponent(id)}`,
               "DELETE",
             );
           }
         }
         process.stdout.write(
-          "Packaged renderer, interactive isolation, network blocking, and freeze recovery smoke test passed.\n",
+          "Packaged renderer, interactive isolation, network blocking, freeze recovery, and WebGL rendering smoke test passed.\n",
         );
         app.quit();
       } catch (error) {

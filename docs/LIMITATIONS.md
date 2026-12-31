@@ -59,11 +59,19 @@ How to use this file:
   resolved. Real builds need a source checkout.
 - **Linux AppImage only.** There are no Windows or macOS installers. Native file
   dialogs and file associations are untested on those systems.
-- **Electron isolation is checked through the development launcher only.**
-  `npm run desktop:smoke` does not cover the packaged AppImage, Windows, macOS
-  or WebGL slides. Next step: run the packaged app with `--smoke-test` in CI and
-  add a WebGL slide to the smoke test.
-- **Packaging warnings.** `asar` is disabled and `desktopName` is unset.
+- **Electron isolation is checked on Linux x64 only.** The smoke test, including
+  a WebGL slide, passed locally through the development launcher, the unpacked
+  app and the AppImage. Windows and macOS are unverified. CI is set up to run
+  the first two, but that packaged step has not run yet.
+- **WebGL slides need a GPU in normal runs.** Without one, Electron refuses a
+  WebGL context and the slide shows an error and its fallback image. The smoke
+  test enables software rendering for itself only, so GPU rendering is untested.
+- **The AppImage can start without Chromium's sandbox.** electron-builder's
+  default adds `--no-sandbox` to the bundled `.desktop` entry, and its `AppRun`
+  adds it when `unshare -Ur true` fails, as it can where user namespaces are
+  restricted. Next step: override the entry with `linux.executableArgs` or a
+  newer `toolsets.appimage`, and decide how to fail safely in `AppRun`.
+- **Packaging warning.** `asar` is disabled because the backend runs from files.
 - **Old identifiers remain.** `com.paper-os.desktop`, the `.pos` MIME type and
   the old data path are kept so existing installs keep working. Do not rename
   them without a migration.
@@ -125,6 +133,9 @@ How to use this file:
   runuser -u nobody -- env HOME="$PWD/.home" xvfb-run -a npm run desktop:smoke
   ```
 
+  For the packaged app, run `npm run desktop:pack:dir` there first, then replace
+  the npm command with `dist/desktop/linux-unpacked/kernova-slides --smoke-test`.
+
 - **WebGL tests fail where WebGL is unavailable** with "Error creating WebGL
   context". This affects one test in `backend/test/mcp.test.mjs` and one in
   `frontend/tests/interactive-sandbox.spec.ts`. Confirm on an unmodified
@@ -133,7 +144,8 @@ How to use this file:
 ## Suggested order
 
 1. Get a macOS result (1.2).
-2. Smoke-test the packaged app and WebGL in Electron (section 2).
+2. Confirm the packaged smoke test in CI, then keep the AppImage sandboxed
+   (section 2).
 3. Continue the bug-hunting pass. Not yet reviewed in depth: `.pos` save and
    recovery, the server routes, MCP handlers and the presenter.
 4. Owner decisions: license (1.3) and toolchain redistribution (1.4).

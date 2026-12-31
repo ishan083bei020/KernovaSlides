@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a WebGL slide to the Electron smoke test, which fails if the bundled
+  Three.js scene is not drawn, and add a CI step that runs the packaged Linux
+  app with the same test and Chromium's sandbox enabled.
+- Set `desktopName` so Linux desktops can match the window to its launcher.
 - Fix slides that kept showing "Building" after a running build was cancelled.
 - Add `docs/LIMITATIONS.md` as the single list of known limitations, and an
   `AGENTS.md` guide for coding agents.

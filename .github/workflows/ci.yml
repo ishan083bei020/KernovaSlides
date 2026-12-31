@@ -373,7 +373,7 @@ jobs:
   desktop:
     name: Electron isolation smoke (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -404,7 +404,19 @@ jobs:
           fi
 
       - name: Verify interactive isolation and recovery in Electron
+        timeout-minutes: 5
         run: xvfb-run -a npm run desktop:smoke
+
+      - name: Package the desktop app
+        run: npm run desktop:pack:dir
+
+      # Runs as the non-root runner user. Like the AppImage, the unpacked app has
+      # no setuid chrome-sandbox, so it relies on the user namespaces enabled above.
+      - name: Verify the packaged app
+        timeout-minutes: 5
+        run: |
+          test "$(id -u)" -ne 0
+          xvfb-run -a dist/desktop/linux-unpacked/kernova-slides --smoke-test
 
   ci-gate:
     name: CI Gate
