@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -281,6 +281,70 @@ wait
   controller.abort();
   await rejected;
   while (isRunning(pid)) await setTimeout(50);
+});
+
+test('force-killing the backend stops its running build', {
+  skip: process.platform === 'win32',
+  timeout: 20_000,
+}, async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'slideforge-orphan-'));
+  const pidFile = path.join(directory, 'pids');
+  const manim = path.join(directory, 'manim');
+  const sleep = execFileSync('sh', ['-c', 'command -v sleep'], { encoding: 'utf8' }).trim();
+  await writeFile(manim, `#!/bin/sh
+${sleep} 60 >/dev/null 2>&1 &
+echo "$$ $! " > '${pidFile}'
+trap '' TERM
+wait
+`, { mode: 0o755 });
+  const backend = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { RealBuilder } from ${JSON.stringify(new URL('../.build/builders/real-builder.js', import.meta.url).href)};
+    const manim = ${JSON.stringify(manim)};
+    await new RealBuilder(
+      { listFiles: async () => [], exists: async () => false },
+      { manim, python: manim, latex: manim, ffmpeg: manim },
+    ).buildVideo({ id: '001-demo', scene: 'scene.py', sceneClass: 'Demo' }, 'low', 'hash',
+      { signal: new AbortController().signal, log() {}, setProgress() {} });
+  `], { stdio: 'ignore', env: { ...process.env, TMPDIR: directory } });
+  let pids = [];
+  t.after(async () => {
+    for (const pid of [backend.pid, ...pids]) if (isRunning(pid)) process.kill(pid, 'SIGKILL');
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  while (pids.length < 2) {
+    assert.equal(backend.exitCode, null, 'the build ended early');
+    pids = (await readFile(pidFile, 'utf8').catch(() => '')).split(' ').filter((pid) => pid.trim()).map(Number);
+    await setTimeout(10);
+  }
+  await setTimeout(200);
+  assert.deepEqual(pids.map(isRunning), [true, true]);
+  backend.kill('SIGKILL');
+  while (pids.some(isRunning)) await setTimeout(50);
+});
+
+test('real builds keep tool arguments, output and exit status, and leave no watcher behind', {
+  skip: process.platform === 'win32',
+  timeout: 20_000,
+}, async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'slideforge tool $HOME-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const manim = path.join(directory, 'manim');
+  await writeFile(manim, '#!/bin/sh\necho "pid $$"\nfor arg; do echo "arg $arg"; done\necho oops >&2\nexit 3\n', { mode: 0o755 });
+  const lines = [];
+  await assert.rejects(new RealBuilder(
+    { listFiles: async () => [], exists: async () => false },
+    { manim, python: manim, latex: manim, ffmpeg: manim },
+  ).buildVideo(
+    { id: '001-demo', scene: 'my scene.py', sceneClass: '$(Demo) "x"' },
+    'low',
+    'hash',
+    { signal: new globalThis.AbortController().signal, log: (stream, line) => lines.push(line), setProgress: () => {} },
+  ), /exited with code 3\.\noops/);
+  assert.ok(lines.some((line) => line.startsWith('arg ') && line.endsWith('my scene.py')), lines.join('\n'));
+  assert.ok(lines.includes('arg $(Demo) "x"'));
+  const group = -Number(lines.find((line) => line.startsWith('pid ')).slice(4));
+  while (isRunning(group)) await setTimeout(10);
 });
 
 test('explicit real mode builds trusted LaTeX figures and Manim sources from an opened POS', async (t) => {

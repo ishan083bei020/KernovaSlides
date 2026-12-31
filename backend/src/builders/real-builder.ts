@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { relativizeSyncTex } from '../core/synctex.js';
 import { PDFDocument } from 'pdf-lib';
 import { basename, delimiter, extname, join, parse, relative, sep } from 'node:path';
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { ProjectError } from '../core/errors.js';
 import type { JobExecutionContext } from '../core/job-queue.js';
 import type { JobQuality, LatexCompiler, TextSlide, VideoSlide } from '../core/model.js';
@@ -435,6 +435,42 @@ export class RealBuilder {
   }
 }
 
+// Starts the tool with a watcher in the same process group. The watcher blocks on fd 3,
+// which only the backend holds open: if the backend dies, even by SIGKILL, the read ends
+// and the group is killed. `kill 0` targets the watcher's own group, so it cannot hit a
+// reused pid. The nested subshell keeps the watcher from being a child of the tool, and
+// `exec` keeps the tool's pid, output, exit status and signals unchanged.
+const WATCHED_EXEC =
+  '( (trap "" TERM; read -r done <&3 || kill -KILL 0) >/dev/null 2>&1 & ); exec "$@" 3<&-';
+
+type BuildProcess = ChildProcessByStdio<null, Readable, Readable>;
+
+function spawnBuildProcess(executable: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): BuildProcess {
+  if (process.platform === 'win32') {
+    return spawn(executable, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  }
+  const child = spawn('/bin/sh', ['-c', WATCHED_EXEC, 'sh', executable, ...args], {
+    cwd,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
+    // Own process group, so termination also reaches grandchildren.
+    detached: true,
+  }) as BuildProcess;
+  const watcher = child.stdio[3] as Writable;
+  // The watcher may already have been killed with its group.
+  watcher.on('error', () => {});
+  // Node emits `close` only once every pipe is closed, so release the watcher after the rest.
+  let open = 3;
+  const release = (): void => {
+    open -= 1;
+    if (open === 0) watcher.end('done\n', () => watcher.destroy());
+  };
+  child.once('exit', release);
+  child.stdout.once('close', release);
+  child.stderr.once('close', release);
+  return child;
+}
+
 async function runProcess(
   executable: string,
   args: string[],
@@ -447,14 +483,7 @@ async function runProcess(
   if (context.signal.aborted) throw abortError();
 
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(executable, args, {
-      cwd,
-      env,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // Own process group, so termination also reaches grandchildren.
-      detached: process.platform !== 'win32',
-    });
+    const child = spawnBuildProcess(executable, args, cwd, env);
     let stdout = '';
     let stderr = '';
     let timedOut = false;

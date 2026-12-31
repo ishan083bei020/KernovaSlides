@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stop a running real build when the backend is force-killed (Linux and macOS).
 - Show the time of each line in the build log, and return it from MCP `get_job`.
 - Keep **Undo AI edit** working after the backend restarts. The record is stored
   with the project's checkpoint and is not included in `.pos` packages.

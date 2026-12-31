@@ -104,7 +104,9 @@ How to use this file:
 - Slide, editor and preview pane widths reset on reload. `SplitPane` in
   `frontend/src/ui/index.tsx` does not save its layout; the console pane in
   `Workspace.tsx` does and shows the pattern to copy.
-- If the backend is force-killed, a running build process can survive it.
+- If the backend is force-killed on Windows, a running build process can survive
+  it. On Linux and macOS it is stopped, unless a tool moved itself to another
+  process group. The temporary build folder is left behind on every platform.
 - There is no large-deck performance benchmark.
 - The optional MCP terminal is not sandboxed. It is off unless
   `SLIDEFORGE_ENABLE_TERMINAL=1`.
