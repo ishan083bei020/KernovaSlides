@@ -265,7 +265,7 @@ Rules:
 
 No glassmorphism, blur, gradients, or glow anywhere.
 
-**Motion:** 80 ms (hover/press), 120 ms (open/close), 180 ms max (panel resize snap). Easing `cubic-bezier(0.2, 0, 0, 1)`. Only opacity and small translations. Never animate text content or results. Honor `prefers-reduced-motion` (replace with instant state changes). Progress is shown with a thin line and elapsed time, not spinners alone.
+**Motion:** 80 ms (hover/press), 120 ms (open/close), 180 ms max (panel resize snap). Easing `cubic-bezier(0.2, 0, 0, 1)`. Only opacity and small translations. Never animate text content or results, except in the presenter, where a rendered page crossfades to the next (300 ms within a slide, 200 ms between slides, 100 ms back). Honor `prefers-reduced-motion` (replace with instant state changes). Progress is shown with a thin line and elapsed time, not spinners alone.
 
 **Icons:** One family at one weight: **Lucide**-style [K: ISC license], 16 px grid, 1.5 px stroke, `currentColor`. State glyphs (§3) are custom, drawn on the same grid. **No emoji in the interface.** Icon-only buttons always have a tooltip with shortcut (500 ms delay) and an accessible name.
 
