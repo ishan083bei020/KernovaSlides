@@ -88,7 +88,7 @@
         "sectionId": { "type": "string" },
         "layout": {
           "type": "string",
-          "description": "Optional starter source for text slides only. Omit for a blank slide.",
+          "description": "Optional starter source for text slides only. Omit for a blank slide. The reveal layouts show one box per PDF page.",
           "enum": [
             "title-content",
             "two-column",
@@ -96,7 +96,17 @@
             "equation",
             "theorem",
             "code",
-            "section"
+            "section",
+            "cover",
+            "agenda",
+            "statement",
+            "comparison",
+            "metrics",
+            "timeline",
+            "image-text",
+            "takeaways",
+            "reveal-boxes",
+            "reveal-derivation"
           ]
         },
         "parameters": {

@@ -833,10 +833,10 @@ export interface components {
             };
         };
         /**
-         * @description Starter source for a text slide in its deck's engine. Omit for a blank slide. Not accepted for video slides or stored in slide metadata.
+         * @description Starter source for a text slide in its deck's engine. Omit for a blank slide. The reveal layouts add one PDF page per step. Not accepted for video slides or stored in slide metadata.
          * @enum {string}
          */
-        SlideLayout: "title-content" | "two-column" | "figure" | "equation" | "theorem" | "code" | "section";
+        SlideLayout: "title-content" | "two-column" | "figure" | "equation" | "theorem" | "code" | "section" | "cover" | "agenda" | "statement" | "comparison" | "metrics" | "timeline" | "image-text" | "takeaways" | "reveal-boxes" | "reveal-derivation";
         /** @enum {string} */
         SlideDepth: "core" | "deep-dive" | "appendix";
         /** @enum {string} */

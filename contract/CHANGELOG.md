@@ -1,5 +1,13 @@
 # Contract changelog
 
+## 1.16.0 — designed and step-by-step slide layouts
+
+- Add `SlideLayout` values `cover`, `agenda`, `statement`, `comparison`,
+  `metrics`, `timeline`, `image-text`, `takeaways`, `reveal-boxes`, and
+  `reveal-derivation`. Existing values and their source are unchanged.
+- The two `reveal-*` layouts use the engine's own pause command, so one slide
+  produces one PDF page per step. Slide metadata is unchanged.
+
 ## 1.15.0 — local WebGL interactive slides
 
 - Add optional interactive slide `renderer` metadata (`canvas` by default,

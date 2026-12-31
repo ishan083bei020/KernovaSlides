@@ -7,7 +7,7 @@ export const slideCreateSchema = z.object({
   type: z.enum(['text', 'video', 'interactive']),
   title: z.string().min(1),
   afterId: z.string().optional(),
-  layout: z.enum(SLIDE_LAYOUTS).describe('Optional starter source for text slides only. Omit for a blank slide.').optional(),
+  layout: z.enum(SLIDE_LAYOUTS).describe('Optional starter source for text slides only. Omit for a blank slide. The reveal layouts show one box per PDF page.').optional(),
   mediaPath: z.string().optional(),
   posterPath: z.string().optional(),
   sectionId: z.string().optional(),
