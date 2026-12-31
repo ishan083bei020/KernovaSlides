@@ -22,18 +22,44 @@ function position(event: PointerEvent<Element>, element: Element): Point {
 
 export function AnnotationStage({
   children,
-  pen,
-  laser,
-  strokes,
-  onDraw,
+  pageKey,
+  ...ink
 }: {
   children: ReactNode
+  /** Restarts the ink layer, so a stroke cannot continue on another page. */
+  pageKey: string
   pen: boolean
   laser: boolean
   strokes: Stroke[]
   onDraw: (point: Point, start: boolean) => void
 }) {
   const [beam, setBeam] = useState<Point | null>(null)
+
+  return (
+    <div
+      className="presenter-frame"
+      onPointerMove={(event) => setBeam(position(event, event.currentTarget))}
+      onPointerLeave={() => setBeam(null)}
+    >
+      {children}
+      <InkLayer key={pageKey} beam={beam} {...ink} />
+    </div>
+  )
+}
+
+function InkLayer({
+  beam,
+  pen,
+  laser,
+  strokes,
+  onDraw,
+}: {
+  beam: Point | null
+  pen: boolean
+  laser: boolean
+  strokes: Stroke[]
+  onDraw: (point: Point, start: boolean) => void
+}) {
   const pointer = useRef<number | null>(null)
 
   function begin(event: PointerEvent<SVGSVGElement>) {
@@ -55,43 +81,36 @@ export function AnnotationStage({
   }
 
   return (
-    <div
-      className="presenter-frame"
-      onPointerMove={(event) => setBeam(position(event, event.currentTarget))}
-      onPointerLeave={() => setBeam(null)}
+    <svg
+      aria-hidden="true"
+      className={`presenter-ink${pen ? ' is-drawing' : ''}${laser ? ' is-laser' : ''}`}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      onPointerDown={begin}
+      onPointerMove={draw}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
     >
-      {children}
-      <svg
-        aria-hidden="true"
-        className={`presenter-ink${pen ? ' is-drawing' : ''}${laser ? ' is-laser' : ''}`}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        onPointerDown={begin}
-        onPointerMove={draw}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onLostPointerCapture={end}
-      >
-        {strokes.map((stroke, index) =>
-          stroke.length === 1 ? (
-            <circle
-              key={index}
-              className="presenter-ink-dot"
-              cx={stroke[0].x}
-              cy={stroke[0].y}
-              r="3.5"
-            />
-          ) : (
-            <polyline
-              key={index}
-              className="presenter-ink-line"
-              points={stroke.map(({ x, y }) => `${x},${y}`).join(' ')}
-            />
-          ),
-        )}
-        {laser && beam && (
-          <circle className="presenter-laser" cx={beam.x} cy={beam.y} r="10" />
-        )}
-      </svg>
-    </div>
+      {strokes.map((stroke, index) =>
+        stroke.length === 1 ? (
+          <circle
+            key={index}
+            className="presenter-ink-dot"
+            cx={stroke[0].x}
+            cy={stroke[0].y}
+            r="3.5"
+          />
+        ) : (
+          <polyline
+            key={index}
+            className="presenter-ink-line"
+            points={stroke.map(({ x, y }) => `${x},${y}`).join(' ')}
+          />
+        ),
+      )}
+      {laser && beam && (
+        <circle className="presenter-laser" cx={beam.x} cy={beam.y} r="10" />
+      )}
+    </svg>
   )
 }

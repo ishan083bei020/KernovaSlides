@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Badge, Button } from '../../ui'
 import { ElapsedTimer } from './ElapsedTimer'
-import type { ViewState } from './model'
+import { slideFrameKey, type ViewState } from './model'
 import { openChannel, type SessionMessage } from './session'
 import { SlideFrame } from './SlideFrame'
 import { InteractiveParameterControls } from './InteractiveParameterControls'
@@ -125,7 +125,7 @@ function PresenterMonitor({ id }: { id: string | null }) {
           <div className="presenter-monitor-frame">
             <div className="presenter-monitor-slide">
               <SlideFrame
-                key={current.slide.id}
+                key={slideFrameKey(current.slide)}
                 frame={current}
                 preview
                 interactiveActive
@@ -167,7 +167,7 @@ function PresenterMonitor({ id }: { id: string | null }) {
             <div className="presenter-monitor-slide">
               {next ? (
                 <SlideFrame
-                  key={next.slide.id}
+                  key={slideFrameKey(next.slide)}
                   frame={next}
                   preview
                   interactiveActive={false}

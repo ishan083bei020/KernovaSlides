@@ -39,7 +39,7 @@ export function SlideFrame({
 }) {
   const { slide, cursor, caption } = frame
   const [attempt, setAttempt] = useState(0)
-  const [failed, setFailed] = useState(false)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const [posterFailed, setPosterFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [blocked, setBlocked] = useState(false)
@@ -51,7 +51,7 @@ export function SlideFrame({
   const latestVolume = useRef(frame.volume)
   const retry = () => {
     setAttempt((value) => value + 1)
-    setFailed(false)
+    setFailedUrl(null)
     setPosterFailed(false)
   }
 
@@ -141,15 +141,16 @@ export function SlideFrame({
     play()
   }
 
-  if (failed) return <FrameError onRetry={retry} />
+  if (failedUrl === slide.url) return <FrameError onRetry={retry} />
   if (slide.type === 'text') {
     return (
       <LazyPdfViewer
         key={attempt}
         src={slide.url}
         page={cursor.page}
+        transitionOrder={cursor.index}
         onLoad={({ numPages }) => onPdfLoad?.(slide.id, numPages)}
-        onError={() => setFailed(true)}
+        onError={() => setFailedUrl(slide.url)}
         fit="contain"
         controls={false}
         background="transparent"
@@ -200,7 +201,7 @@ export function SlideFrame({
             setVolume(next)
             queueVolume(next)
           }}
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(slide.url)}
         />
       )}
       {caption && <figcaption>{caption}</figcaption>}
