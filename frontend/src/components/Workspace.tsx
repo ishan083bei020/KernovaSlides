@@ -58,7 +58,7 @@ import type { SourceEditorHandle } from '../features/source/SourceEditor'
 import { imageSource } from '../features/source/assetSource'
 import { SlideLayoutSelect } from '../features/source/SlideLayoutSelect'
 import {
-  isSlideLayout,
+  isSnippetLayout,
   snippetSource,
 } from '../../../backend/src/engines/layouts'
 import {
@@ -1237,7 +1237,7 @@ export function Workspace() {
             event.preventDefault()
             const layout = new FormData(event.currentTarget).get('layout')
             setSnippetOpen(false)
-            if (canInsertSnippet && isSlideLayout(layout))
+            if (canInsertSnippet && isSnippetLayout(layout))
               sourceEditor.current?.insertAtCursor(
                 snippetSource(engine, layout),
               )

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { layoutSource, snippetSource } from '../.build/engines/layouts.js';
+import { estimateMockPages as beamerPages } from '../.build/engines/beamer.js';
+import { SLIDE_LAYOUTS, isSnippetLayout, layoutSource, snippetSource } from '../.build/engines/layouts.js';
+import { estimateMockPages as typstPages } from '../.build/engines/typst.js';
 
 test('Beamer layout treats LaTeX syntax in titles as text and uses a fragile frame for code', () => {
   const source = layoutSource('beamer', 'code', 'Rate_1 & {2%} #1 $ ~ ^ \\ [data]\nNext');
@@ -15,4 +17,14 @@ test('Typst layout uses a literal title and inserts engine-specific body snippet
   assert.match(source, /\$ E = m c\^2 \$/);
   assert.match(snippetSource('beamer', 'figure'), /\\includegraphics\[.*\]\{assets\/example\.png\}/);
   assert.match(snippetSource('typst', 'figure'), /image\("\/assets\/example\.png"/);
+});
+
+test('only reveal layouts add pages, as slides and as snippets', () => {
+  for (const [engine, pages] of [['beamer', beamerPages], ['typst', typstPages]]) {
+    for (const layout of SLIDE_LAYOUTS) {
+      const expected = layout.startsWith('reveal-') ? 3 : 1;
+      assert.equal(pages(layoutSource(engine, layout, 'Title')), expected, `${engine} ${layout}`);
+      if (isSnippetLayout(layout)) assert.equal(pages(snippetSource(engine, layout)), expected, `${engine} ${layout} snippet`);
+    }
+  }
 });

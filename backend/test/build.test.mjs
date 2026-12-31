@@ -235,7 +235,7 @@ test('all slide layouts build in real Beamer and Typst without Beamer overfull w
         throw new Error(`${label}\n${logs.join('\n')}`, { cause });
       });
       if (engine === 'beamer') assert.doesNotMatch(logs.join('\n'), /Overfull \\[hv]box\b/i, label);
-      assert.equal(result.pageCount, 1, label);
+      assert.equal(result.pageCount, layout.startsWith('reveal-') ? 3 : 1, label);
     }
   }
 });

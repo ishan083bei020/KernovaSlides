@@ -142,6 +142,11 @@
   background: #fff;
   box-shadow: var(--stage-shadow);
 }
+.pdf-page-old {
+  position: absolute;
+  border-radius: 3px;
+  pointer-events: none;
+}
 .pdf-error {
   padding: var(--space-4);
   color: var(--error);

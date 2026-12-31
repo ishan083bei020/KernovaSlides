@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { acquirePdf } from './pdfCache'
+import {
+  createPageTransition,
+  paintPage,
+  type PageTransition,
+} from './pageTransition'
 import './output.css'
 
 export interface PdfViewerProps {
@@ -19,6 +24,11 @@ export interface PdfViewerProps {
   /** Reports a click on the page in PDF points from its top-left corner. */
   onPageClick?: (point: { page: number; x: number; y: number }) => void
   clickHint?: string
+  /**
+   * Position of `src` in the deck. Setting it crossfades between pages and
+   * documents and keeps the old page visible until the new one is ready.
+   */
+  transitionOrder?: number
 }
 
 const clamp = (n: number, max: number) => Math.min(Math.max(n, 1), max)
@@ -36,9 +46,13 @@ export default function PdfViewer({
   ariaLabel = 'Slide PDF page',
   onPageClick,
   clickHint,
+  transitionOrder,
 }: PdfViewerProps) {
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const transition = useRef<PageTransition | null>(null)
+  const [painted, setPainted] = useState(false)
+  const animated = transitionOrder !== undefined
   /** The page currently drawn and its size in PDF points. */
   const drawn = useRef({ page: 1, width: 0, height: 0 })
   const [loaded, setLoaded] = useState<{
@@ -102,9 +116,25 @@ export default function PdfViewer({
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!doc || !canvas || size.w < 8 || size.h < 8) return
+    const hidden = size.w < 8 || size.h < 8
+    const shown = transition.current?.painted
+    if (hidden && shown && (shown.src !== src || shown.page !== current)) {
+      // The page changed during blackout; do not show the old one afterwards.
+      transition.current?.stop()
+      transition.current = null
+      setPainted(false)
+    }
+    if (!doc || !canvas || hidden) return
     let live = true
     let task: RenderTask | null = null
+    const fail = (message: string, cause: unknown) => {
+      const err = new Error(message, { cause })
+      transition.current?.stop()
+      transition.current = null
+      setPainted(false)
+      setRenderError({ key: renderKey, error: err })
+      cb.current.onError?.(err)
+    }
     doc.getPage(current).then(
       (pdfPage) => {
         if (!live) {
@@ -117,47 +147,61 @@ export default function PdfViewer({
             ? size.w / base.width
             : Math.min(size.w / base.width, size.h / base.height)
         const viewport = pdfPage.getViewport({ scale })
-        drawn.current = {
-          page: current,
-          width: base.width,
-          height: base.height,
-        }
         const dpr = window.devicePixelRatio || 1
-        canvas.width = Math.floor(viewport.width * dpr)
-        canvas.height = Math.floor(viewport.height * dpr)
-        canvas.style.width = `${Math.floor(viewport.width)}px`
-        canvas.style.height = `${Math.floor(viewport.height)}px`
+        const target =
+          transitionOrder === undefined
+            ? canvas
+            : document.createElement('canvas')
+        target.width = Math.floor(viewport.width * dpr)
+        target.height = Math.floor(viewport.height * dpr)
+        target.style.width = `${Math.floor(viewport.width)}px`
+        target.style.height = `${Math.floor(viewport.height)}px`
+        const markDrawn = () => {
+          drawn.current = {
+            page: current,
+            width: base.width,
+            height: base.height,
+          }
+        }
+        if (target === canvas) markDrawn()
         task = pdfPage.render({
-          canvas,
+          canvas: target,
           viewport,
           transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0],
         })
         task.promise.then(
-          () => pdfPage.cleanup(),
+          () => {
+            pdfPage.cleanup()
+            if (!live || transitionOrder === undefined) return
+            markDrawn()
+            transition.current ??= createPageTransition(canvas)
+            paintPage(transition.current, target, {
+              src,
+              order: transitionOrder,
+              page: current,
+            })
+            setPainted(true)
+          },
           (e: unknown) => {
             pdfPage.cleanup()
             const name = (e as { name?: string } | null)?.name
             if (!live || name === 'RenderingCancelledException') return
-            const err = new Error(`Failed to render page ${current}`, {
-              cause: e,
-            })
-            setRenderError({ key: renderKey, error: err })
-            cb.current.onError?.(err)
+            fail(`Failed to render page ${current}`, e)
           },
         )
       },
       (e: unknown) => {
         if (!live) return
-        const err = new Error(`Could not read page ${current}`, { cause: e })
-        setRenderError({ key: renderKey, error: err })
-        cb.current.onError?.(err)
+        fail(`Could not read page ${current}`, e)
       },
     )
     return () => {
       live = false
       task?.cancel()
     }
-  }, [doc, current, size, fit, renderKey])
+  }, [doc, current, size, fit, renderKey, src, transitionOrder])
+
+  useEffect(() => () => transition.current?.stop(), [])
 
   const go = (next: number) => {
     if (!numPages) return
@@ -185,7 +229,7 @@ export default function PdfViewer({
             aria-label={`${ariaLabel} ${current}${numPages ? ` of ${numPages}` : ''}`}
             className="pdf-page"
             style={{
-              visibility: doc ? 'visible' : 'hidden',
+              visibility: (animated ? painted : doc) ? 'visible' : 'hidden',
               cursor: onPageClick ? 'pointer' : undefined,
             }}
             title={clickHint}
@@ -204,7 +248,7 @@ export default function PdfViewer({
             }
           />
         )}
-        {!doc && !error ? (
+        {(animated ? !painted : !doc) && !error ? (
           <span role="status" className="pdf-loading output-skeleton">
             Loading PDF…
           </span>

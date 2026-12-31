@@ -427,20 +427,24 @@ for (const engine of ['beamer', 'typst'] as const) {
     await page.getByRole('button', { name: 'Create project' }).click()
     await page.getByTitle('New text slide').click()
     const create = page.getByRole('dialog', { name: 'New text slide' })
-    await create.getByLabel('Title').fill('Two perspectives')
-    const picker = create.getByLabel('Layout')
-    await expect(picker).toHaveValue('')
-    await expect(picker.getByRole('option')).toHaveText([
-      'Blank',
-      'Title and content',
-      'Two-column',
-      'Figure with caption',
-      'Equation',
-      'Theorem',
-      'Code',
-      'Section',
-    ])
-    await picker.selectOption('two-column')
+    await create
+      .getByRole('textbox', { name: 'Title' })
+      .fill('Two perspectives')
+    const picker = create.getByRole('radiogroup', { name: 'Layout' })
+    const blank = picker.getByRole('radio', { name: 'Blank' })
+    await expect(blank).toBeChecked()
+    await expect(picker.getByRole('radio')).toHaveCount(18)
+    await expect(picker.getByRole('radio', { name: /Animated/ })).toHaveCount(2)
+    await page.keyboard.press('Tab')
+    await expect(blank).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(
+      picker.getByRole('radio', { name: 'Reveal derivation Animated' }),
+    ).toBeChecked()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+    await expect(
+      picker.getByRole('radio', { name: 'Two-column' }),
+    ).toBeChecked()
     await create.getByRole('button', { name: 'Create' }).click()
     const editor = page.locator('.cm-content')
     await expect(editor).toContainText('Two perspectives')
@@ -458,7 +462,12 @@ for (const engine of ['beamer', 'typst'] as const) {
       .fill('snippet')
     await page.getByRole('option', { name: /Insert snippet/ }).click()
     const snippet = page.getByRole('dialog', { name: 'Insert snippet' })
-    await snippet.getByLabel('Snippet').selectOption('code')
+    const snippets = snippet.getByRole('radiogroup', { name: 'Snippet' })
+    await expect(
+      snippets.getByRole('radio', { name: 'Title and content' }),
+    ).toBeFocused()
+    await expect(snippets.getByRole('radio', { name: 'Cover' })).toHaveCount(0)
+    await snippets.getByRole('radio', { name: 'Code' }).check()
     await snippet.getByRole('button', { name: 'Insert', exact: true }).click()
     await expect(editor.locator('.cm-line')).toHaveText([
       'before',

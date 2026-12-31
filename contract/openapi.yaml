@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kernova Slides API
-  version: 1.17.0
+  version: 1.18.0
   description: |
     Local-first API for source-authored STEM presentations. Project file paths
     are relative to the opened project root. Implementations must reject paths
@@ -1430,8 +1430,25 @@ components:
                 items: { type: string, minLength: 1, maxLength: 128 }
     SlideLayout:
       type: string
-      description: Starter source for a text slide in its deck's engine. Omit for a blank slide. Not accepted for video slides or stored in slide metadata.
-      enum: [title-content, two-column, figure, equation, theorem, code, section]
+      description: Starter source for a text slide in its deck's engine. Omit for a blank slide. The reveal layouts add one PDF page per step. Not accepted for video slides or stored in slide metadata.
+      enum:
+        - title-content
+        - two-column
+        - figure
+        - equation
+        - theorem
+        - code
+        - section
+        - cover
+        - agenda
+        - statement
+        - comparison
+        - metrics
+        - timeline
+        - image-text
+        - takeaways
+        - reveal-boxes
+        - reveal-derivation
     SlideDepth:
       type: string
       enum: [core, deep-dive, appendix]

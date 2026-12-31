@@ -18,6 +18,7 @@ import {
   parseSlideDetails,
   PRESENT_ROUTE,
   PRESENTER_VIEW_ROUTE,
+  slideFrameKey,
   step,
   type Cursor,
   type Deck,
@@ -519,7 +520,7 @@ function Presentation({ deck, onExit }: { deck: Deck; onExit: () => void }) {
       <div className="presenter-stage" ref={media} aria-label="Slide output">
         <div className="presenter-stage-content" hidden={blackout}>
           <AnnotationStage
-            key={inkKey}
+            pageKey={inkKey}
             pen={pen}
             laser={laser}
             strokes={strokes}
@@ -539,7 +540,7 @@ function Presentation({ deck, onExit }: { deck: Deck; onExit: () => void }) {
             }
           >
             <SlideFrame
-              key={view.current.slide.id}
+              key={slideFrameKey(view.current.slide)}
               frame={view.current}
               autoplay={
                 view.current.playbackReady !== false &&

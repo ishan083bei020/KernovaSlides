@@ -63,6 +63,9 @@
 - Fix `.pos` conflict detection on Windows: `realpath` canonicalizes valid paths,
   so package replacement now relies on regular-file and descriptor identity
   checks instead.
+- Ten new Beamer and Typst layouts in a visual picker, including two that
+  reveal one box at a time. The presenter crossfades between the pages of a
+  slide and honours reduced motion. Contract 1.16.0.
 - Click a real Beamer preview to open the matching source line (SyncTeX, all
   three LaTeX compilers). Mock, stale and Typst previews explain why it is
   unavailable. Slides built earlier need one forced rebuild. Contract 1.7.0.

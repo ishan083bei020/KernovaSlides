@@ -1,5 +1,13 @@
 # Contract changelog
 
+## 1.18.0 — designed and step-by-step slide layouts
+
+- Add `SlideLayout` values `cover`, `agenda`, `statement`, `comparison`,
+  `metrics`, `timeline`, `image-text`, `takeaways`, `reveal-boxes`, and
+  `reveal-derivation`. Existing values and their source are unchanged.
+- The two `reveal-*` layouts use the engine's own pause command, so one slide
+  produces one PDF page per step. Slide metadata is unchanged.
+
 ## 1.17.0 — build log timestamps
 
 - `job.log` events and the MCP `get_job` logs include an optional ISO `timestamp`.

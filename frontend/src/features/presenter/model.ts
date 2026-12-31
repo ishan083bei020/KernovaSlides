@@ -33,6 +33,11 @@ export type BuiltSlide =
   | (Slide & { type: 'video'; poster: string })
   | (Slide & { type: 'interactive'; fallback: string })
 
+/** Text slides share a viewer, so moving between them can crossfade. */
+export function slideFrameKey({ type, id }: BuiltSlide) {
+  return type === 'text' ? 'text' : id
+}
+
 export type Cursor = { index: number; page: number }
 export type PageCounts = Record<string, number>
 export type SlideDetails = {

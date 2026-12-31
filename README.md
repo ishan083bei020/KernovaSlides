@@ -41,6 +41,13 @@ or **Section**. Layouts seed editable Beamer or Typst source. The figure layout
 starts with a box that compiles without an image; replace it with a reference
 to an imported file in `assets/`.
 
+The picker also offers designed layouts: **Cover**, **Agenda**,
+**Big statement**, **Comparison**, **Key metrics**, **Timeline**,
+**Image with text** and **Takeaways**. **Reveal boxes** and
+**Reveal derivation** show one box at a time while presenting: each `\pause`
+(Beamer) or `#pause` (Typst) adds a step, and the presenter fades in the new
+box. **Cover** is a full slide, so it is not offered as a snippet.
+
 To add part of a layout to an existing source file, open the command palette
 and choose **Insert snippet**. Choose a snippet to insert at the cursor in the
 deck's language. In Beamer, place body snippets inside a frame.
