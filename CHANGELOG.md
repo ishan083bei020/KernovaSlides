@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep **Undo AI edit** working after the backend restarts. The record is stored
+  with the project's checkpoint and is not included in `.pos` packages.
 - Show Greek, Cyrillic and Devanagari titles and captions on the video and
   interactive placeholder pages of exported PDFs, using a bundled Noto Sans font.
 - Fix slides that kept showing "Building" after a running build was cancelled.

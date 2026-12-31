@@ -8,6 +8,7 @@ const MAX_CHECKPOINTS = 100;
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
 const CHECKPOINT_FILE_LIMIT = 48 * 1024 * 1024;
+const CONTENT_HASH = /^[0-9a-f]{64}$/;
 const CHECKPOINT_ID = /^[0-9]{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface CheckpointFile {
@@ -22,6 +23,8 @@ interface StoredCheckpoint {
   files: CheckpointFile[];
   replaceDirectories: string[];
   totalBytes: number;
+  /** SHA-256 of the single file after an undoable edit; removed once undone. */
+  appliedHash?: string;
 }
 
 export interface CheckpointSummary {
@@ -73,6 +76,7 @@ export class CheckpointService {
     operation: string,
     filePaths: string[],
     replaceDirectories: string[] = [],
+    appliedHash?: string,
   ): Promise<CheckpointSummary> {
     const directories = [...new Set(replaceDirectories.map(safeSlideDirectory))];
     const paths = new Set(filePaths.map(safeFilePath));
@@ -116,6 +120,7 @@ export class CheckpointService {
       files,
       replaceDirectories: directories,
       totalBytes,
+      ...(appliedHash === undefined ? {} : { appliedHash }),
     };
     await this.store.writeTextAtomic(
       `${CHECKPOINT_DIRECTORY}/${id}.json`,
@@ -167,6 +172,22 @@ export class CheckpointService {
     return { restored: summary(checkpoint), safetyCheckpoint: safety.id };
   }
 
+  /** The edit a checkpoint can undo, or null when it holds none or it was already undone. */
+  async undoableEdit(id: string): Promise<{ path: string; appliedHash: string } | null> {
+    const { files, appliedHash } = await this.read(id);
+    const path = files[0]?.path;
+    return path !== undefined && appliedHash !== undefined ? { path, appliedHash } : null;
+  }
+
+  async markUndone(id: string): Promise<void> {
+    const path = `${CHECKPOINT_DIRECTORY}/${id}.json`;
+    // The safety checkpoint written by restore may have pruned this one.
+    if (!(await this.store.exists(path))) return;
+    const checkpoint = await this.read(id);
+    delete checkpoint.appliedHash;
+    await this.store.writeTextAtomic(path, JSON.stringify(checkpoint));
+  }
+
   private async read(id: string): Promise<StoredCheckpoint> {
     if (!CHECKPOINT_ID.test(id)) {
       throw new ProjectError('CHECKPOINT_NOT_FOUND', 'The requested checkpoint does not exist.');
@@ -196,7 +217,11 @@ export class CheckpointService {
       !Array.isArray(value.files) ||
       value.files.length > 10_000 ||
       !Array.isArray(value.replaceDirectories) ||
-      typeof value.totalBytes !== 'number'
+      typeof value.totalBytes !== 'number' ||
+      (value.appliedHash !== undefined && (
+        typeof value.appliedHash !== 'string' || !CONTENT_HASH.test(value.appliedHash) ||
+        value.files.length !== 1 || value.replaceDirectories.length !== 0
+      ))
     ) {
       throw new ProjectError('INVALID_CHECKPOINT', 'The checkpoint metadata has an invalid structure.');
     }
@@ -229,6 +254,7 @@ export class CheckpointService {
       files,
       replaceDirectories,
       totalBytes: value.totalBytes,
+      ...(value.appliedHash === undefined ? {} : { appliedHash: value.appliedHash }),
     };
   }
 

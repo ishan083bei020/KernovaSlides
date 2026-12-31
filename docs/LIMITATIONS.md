@@ -94,8 +94,10 @@ How to use this file:
   or interactive slides.
 - OpenAI is the only provider, and no live request has been tested. Automated
   tests use the fake provider in `backend/src/ai/fake.ts`.
-- **Undo AI edit** is lost when the backend restarts, because the record is held
-  in memory in `backend/src/ai/routes.ts`.
+- The **Undo AI edit** button disappears when the page is reloaded or the project
+  is reopened, because its state is in `frontend/src/features/ai/store.ts`. For an
+  open `.pos` file, undo is also lost when the backend stops, because its
+  temporary workspace is deleted.
 
 ## 5. Smaller gaps
 

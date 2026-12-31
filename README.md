@@ -169,8 +169,8 @@ OPENAI_API_KEY=... npm run dev
 built-in mock assistant and sends nothing. Before the first request
 the panel shows the slide source, deck template and diagnostics that will be
 sent, and asks for your agreement. Nothing is written until you accept the diff;
-a checkpoint is taken first, and **Undo AI edit** restores it while the backend
-keeps running. Save unsaved changes before sending or accepting. The assistant
+a checkpoint is taken first, and **Undo AI edit** restores it, even after a
+backend restart, unless the slide changed since. Save unsaved changes before sending or accepting. The assistant
 never starts a build.
 
 The live Welcome page offers two disposable demos: the electromagnetic
