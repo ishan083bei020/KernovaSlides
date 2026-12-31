@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show Greek, Cyrillic and Devanagari titles and captions on the video and
+  interactive placeholder pages of exported PDFs, using a bundled Noto Sans font.
 - Fix slides that kept showing "Building" after a running build was cancelled.
 - Add `docs/LIMITATIONS.md` as the single list of known limitations, and an
   `AGENTS.md` guide for coding agents.

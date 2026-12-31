@@ -74,9 +74,9 @@ How to use this file:
   `backend/src/core/deck-assembler.ts` joins separately built slide PDFs. Its
   `slides` result already holds each slide's first page, which an outline needs.
 - **Some characters become `?` on placeholder pages.** Titles and captions of
-  video and interactive slides use a standard PDF font without, for example,
-  Greek or Devanagari. See `fitText` in the same file. Next step: embed a
-  Unicode font.
+  video and interactive slides support Latin, Greek, Cyrillic and Devanagari.
+  Other scripts, emoji and many math symbols (for example ∇ and →) are not in the
+  bundled font. Copied Devanagari text comes out in drawing order.
 - **Videos and interactive slides are static in PDF.** They export as a poster or
   fallback image.
 - **Click-to-source is Beamer-only and approximate.** Typst 0.15.1 exposes no
