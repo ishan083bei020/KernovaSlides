@@ -1,5 +1,10 @@
 # Contract changelog
 
+## 1.17.0 — build log timestamps
+
+- `job.log` events and the MCP `get_job` logs include an optional ISO `timestamp`.
+  `line` is unchanged.
+
 ## 1.16.0 — AI undo survives a backend restart
 
 - `POST /api/ai/checkpoints/{id}/restore` accepts checkpoints from an earlier

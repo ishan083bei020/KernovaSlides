@@ -104,7 +104,6 @@ How to use this file:
 - Slide, editor and preview pane widths reset on reload. `SplitPane` in
   `frontend/src/ui/index.tsx` does not save its layout; the console pane in
   `Workspace.tsx` does and shows the pattern to copy.
-- Build log lines have no timestamps (`backend/src/core/job-queue.ts`).
 - If the backend is force-killed, a running build process can survive it.
 - There is no large-deck performance benchmark.
 - The optional MCP terminal is not sandboxed. It is off unless

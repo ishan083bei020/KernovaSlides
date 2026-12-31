@@ -61,13 +61,18 @@ const logFilters = [
 const severityIcons = { error: CircleX, warning: AlertTriangle, info: Info }
 const active = (j: Job) => j.status === 'queued' || j.status === 'running'
 
+function clockTime(iso: string | null | undefined) {
+  const date = new Date(iso ?? '')
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleTimeString([], { hour12: false })
+}
+
 function jobTiming({ startedAt, finishedAt }: Job) {
-  if (!startedAt) return null
-  const start = new Date(startedAt)
-  if (Number.isNaN(start.getTime())) return null
-  const time = start.toLocaleTimeString([], { hour12: false })
-  if (!finishedAt) return time
-  const seconds = (new Date(finishedAt).getTime() - start.getTime()) / 1000
+  const time = clockTime(startedAt)
+  if (!startedAt || !time || !finishedAt) return time
+  const seconds =
+    (new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 1000
   return `${time} · ${seconds.toFixed(1)}s`
 }
 
@@ -181,8 +186,10 @@ export function BuildConsole({
               <ol className="console-log">
                 {visibleLogs.map((l) => {
                   const lv = logLevel(l)
+                  const time = clockTime(l.timestamp)
                   return (
                     <li key={l.id} data-level={lv}>
+                      {time && <time dateTime={l.timestamp}>{time}</time>}
                       <span className="console-level">{lv.toUpperCase()}</span>
                       <span className="console-line">{l.line}</span>
                     </li>

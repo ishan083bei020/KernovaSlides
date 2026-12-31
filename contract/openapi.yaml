@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kernova Slides API
-  version: 1.16.0
+  version: 1.17.0
   description: |
     Local-first API for source-authored STEM presentations. Project file paths
     are relative to the opened project root. Implementations must reject paths
@@ -1673,6 +1673,10 @@ components:
           type: string
           enum: [stdout, stderr]
         line: { type: string }
+        timestamp:
+          type: string
+          format: date-time
+          description: When the backend received the line. `line` never includes it.
     SlideStatusEventData:
       type: object
       additionalProperties: false

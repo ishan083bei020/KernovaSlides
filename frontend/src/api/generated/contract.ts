@@ -964,6 +964,11 @@ export interface components {
             /** @enum {string} */
             stream: "stdout" | "stderr";
             line: string;
+            /**
+             * Format: date-time
+             * @description When the backend received the line. `line` never includes it.
+             */
+            timestamp?: string;
         };
         SlideStatusEventData: {
             slideId: components["schemas"]["SlideId"];
